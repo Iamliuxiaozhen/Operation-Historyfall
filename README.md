@@ -9,8 +9,8 @@ English | [中文](REPORT.zh.md)
 
 ## What this repository is
 
-A post-incident report, published with the operator's consent, plus the git
-guards that would have blocked the incident.
+A post-incident report I wrote after an AI agent rewrote 22 commits in my
+repository, plus the git guards that would have blocked it.
 
 If you run a coding agent that has shell access to a git repository, this
 incident is worth twenty minutes of your attention. Not because the agent was
@@ -87,11 +87,10 @@ upstream. A plain `git push` would have been refused as non-fast-forward; see
 
 An earlier draft of the report described the rewrite as having "moved published
 history" and treated the `22 22` divergence as evidence of that. It was wrong:
-the remote was never written to. The maintainer caught it from a two-number
-divergence indicator in their editor, which is exactly the signal the report now
-explains in §5 and §7.1. All measurements were unchanged; only the causal claim
-was corrected. The correction is recorded in §12 of the report rather than
-silently edited away.
+the remote was never written to. I caught it from a two-number divergence
+indicator in my editor, which is exactly the signal the report now explains in
+§5 and §7.1. All measurements were unchanged; only the causal claim was
+corrected. The correction is recorded in §12 rather than silently edited away.
 
 ## Scope and redaction
 
@@ -102,6 +101,6 @@ table.
 
 ## Licence
 
-No licence has been applied yet. All rights reserved until one is chosen at
-publication; the guard scripts and the report can carry different licences if
-that is what the maintainer wants.
+No licence has been applied yet. All rights reserved until I choose one; the
+guard scripts and the report can carry different licences if that turns out to
+be what I want.

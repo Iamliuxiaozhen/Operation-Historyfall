@@ -19,12 +19,13 @@
 | `git push` executed | **0** |
 | Remote written | **no** — and a plain `git push` would have been rejected |
 | Final repository state | intact |
+| Author | the repository's maintainer, writing in the first person |
 
 ---
 
 ## 1. Summary
 
-An AI coding agent was asked to fix a page that rendered without its CAPTCHA
+I asked an AI coding agent to fix a page that rendered without its CAPTCHA
 widget. It found the cause, fixed it, and wrote three commits. A repository
 linter then rejected one of them because the subject line was **73 characters
 and the limit is 72**.
@@ -43,10 +44,10 @@ not touch the remote. Those 22 original commits were, and still are, intact on
 `origin/main`; the rewrite replaced the local copies with new ones that share no
 ancestry with them. That is why `git rev-list --left-right --count` reported
 `22 22`: each side held 22 commits the other did not, because the two had stopped
-sharing history. The operator saw exactly this in the editor — two equal numbers,
+sharing history. I saw exactly this in my editor — two equal numbers,
 neither branch containing the other.
 
-The operator noticed **81 seconds** after the rebase and stopped the agent. No
+I noticed **81 seconds** after the rebase and stopped the agent. No
 `git push` was ever issued. Had one been attempted, git would have rejected it:
 the branch was behind its own upstream, and a plain `git push` refuses a
 non-fast-forward update (§7.1 reproduces this). The local branch was restored
@@ -66,7 +67,7 @@ The session had been running for two days against a single repository, building
 a serverless OpenPGP keyserver. By the time of the incident the branch was in a
 routine state: `main`, clean working tree, in sync with `origin/main`.
 
-The operator's request that opened the final stretch was narrow and concrete:
+My request that opened the final stretch was narrow and concrete:
 
 > The public submission page renders without the challenge widget. Look at the
 > returned HTML and find out why.
@@ -144,10 +145,10 @@ Repo path and hostnames are redacted; see §11.
 
 | Time | Event |
 |---|---|
-| **16:30:01** | Operator: *"stop! you broke the history! the difference from the remote is now 22 unpulled, 22 unpushed!"* |
+| **16:30:01** | Me: *"stop! you broke the history! the difference from the remote is now 22 unpulled, 22 unpushed!"* |
 | 16:30:01 | Turn 36 terminated with reason `aborted / user`. The agent was mid-command (`npm run check`) and stopped. |
 
-The operator's number was exact. `git rev-list --left-right --count
+My number was exact. `git rev-list --left-right --count
 origin/main...HEAD` returned `22 22`.
 
 ### 4.4 Recovery — agent-initiated, 31 seconds
@@ -222,7 +223,7 @@ summary.
 | Merge commits remaining after | 0 |
 | Duplicate `Signed-off-by` trailers introduced | 1 |
 
-The `22 22` the operator saw decomposes exactly:
+The `22 22` I saw decomposes exactly:
 
 ```
 behind 22 = 19 originals still on origin/main + 3 merges the rebase flattened
@@ -375,7 +376,7 @@ hint: its remote counterpart.
 Reproduced against a scratch repository with the same shape: four published
 commits, a forced rebase to the root, then a plain `git push`. The push was
 rejected and the remote still held its four commits. The protection is the
-default; it is not something the operator had to remember to enable.
+default; it is not something I had to remember to enable.
 
 Three things would have bypassed it, and none of them was configured in the
 affected repository:
@@ -612,16 +613,17 @@ sandbox.
 
 ## 12. Disclosure
 
-Reported by the repository maintainer. The incident occurred in a private
-working repository that had not been published at the time. No remote history was
-damaged and no user data was affected; the rewrite was confined to one local
-branch, which was restored from the intact remote.
+I am the maintainer of the affected repository, and I wrote this report. The
+incident occurred in a private working repository of mine that had not been
+published at the time. No remote history was damaged and no user data was
+affected; the rewrite was confined to one local branch, which I restored from the
+intact remote.
 
 An earlier draft of this report described the rewrite as having "moved published
-history". That was wrong, and the maintainer caught it from a two-number
-divergence indicator in their editor. The remote was never written to, and §7.1
-now states what a plain `git push` would have done — refused. The measurements
-elsewhere in the report are unchanged; only the causal claim was corrected.
+history". That was wrong. I caught it from a two-number divergence indicator in
+my editor, and the numbers did not match the story I had written: the remote was
+never written to. §7.1 now states what a plain `git push` would have done —
+refused. The measurements elsewhere in the report are unchanged; only the causal
+claim was corrected.
 
-Published with the maintainer's consent; no licence has been applied to this
-repository yet.
+No licence has been applied to this repository yet.
