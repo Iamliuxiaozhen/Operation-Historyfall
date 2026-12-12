@@ -1,0 +1,5 @@
+# Raw session export used to build this report. It contains a live admin token,
+# real addresses and a real hostname; it must never be committed.
+.audit/
+.scratch/
+*.zip

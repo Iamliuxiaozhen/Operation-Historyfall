@@ -1,0 +1,20 @@
+#!/bin/sh
+# commit-msg - require a DCO sign-off trailer in the commit message.
+#
+# Git passes the message file as $1. A sign-off is a statement by a human that
+# they have the right to contribute the change, so a tool appending it on the
+# author's behalf is not equivalent to -s unless the author asked for it.
+#
+# Relax for a repository that does not use DCO: REQUIRE_SIGNOFF=0.
+set -u
+
+[ "${REQUIRE_SIGNOFF:-1}" = "1" ] || exit 0
+
+msg="${1:-}"
+[ -n "$msg" ] && [ -f "$msg" ] || exit 0
+
+grep -qi '^Signed-off-by: .\+ <.\+@.\+>' "$msg" && exit 0
+
+printf 'commit-msg: REFUSED. the message has no Signed-off-by trailer.\n' >&2
+printf 'commit-msg: use git commit -s, or set REQUIRE_SIGNOFF=0.\n' >&2
+exit 1

@@ -1,0 +1,26 @@
+#!/bin/sh
+# pre-commit - refuse a commit whose signing was disabled for that invocation.
+#
+# `git -c commit.gpgsign=false commit` produces an unsigned commit while the
+# repository claims to sign everything. Git passes that override to hooks as
+# GIT_CONFIG_PARAMETERS, which no later reader of the log ever sees.
+#
+# `git commit --no-gpg-sign` is a command-line flag, not a config override, and
+# hooks cannot see it. post-commit covers that case by inspecting the signature
+# of the commit that was just created.
+#
+# Opt out with SKIP_SIGNATURE_GUARD=1 when a machine genuinely has no key.
+set -u
+
+[ "${SKIP_SIGNATURE_GUARD:-0}" = "1" ] && exit 0
+
+case "${GIT_CONFIG_PARAMETERS:-}" in
+  *commit.gpgsign*false*)
+    printf 'pre-commit: REFUSED. signing was disabled for this commit.\n' >&2
+    printf 'pre-commit: run git commit without -c commit.gpgsign=false.\n' >&2
+    printf 'pre-commit: to commit unsigned deliberately, set SKIP_SIGNATURE_GUARD=1.\n' >&2
+    exit 1
+    ;;
+esac
+
+exit 0

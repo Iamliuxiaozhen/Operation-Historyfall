@@ -1,0 +1,48 @@
+#!/bin/sh
+# pre-rebase - refuse a rebase that would rewrite commits already published.
+#
+# Git runs this before any rebase and aborts it when the hook exits non-zero.
+# It catches the class of accident where an agent rebases a branch that has
+# already been pushed, rewriting hashes every other clone depends on.
+#
+#   $1  upstream  - the commit the rebase forks from ("<upstream>")
+#   $2  branch    - the branch being rebased (absent when rebasing HEAD)
+#
+# Bypass deliberately: git rebase --no-verify
+set -u
+
+upstream="${1:-}"
+branch="${2:-$(git symbolic-ref --quiet --short HEAD 2>/dev/null || true)}"
+[ -n "$branch" ] || exit 0
+
+# The commit set this rebase will rewrite.
+if [ -n "$upstream" ] && git rev-parse --verify --quiet "$upstream^{commit}" >/dev/null 2>&1; then
+  rewrites=$(git rev-list "$upstream..$branch" 2>/dev/null | sort)
+else
+  rewrites=$(git rev-list "$branch" 2>/dev/null | sort)
+fi
+[ -n "$rewrites" ] || exit 0
+
+# Everything reachable from a remote-tracking ref is already published.
+published=$(git rev-list --remotes 2>/dev/null | sort)
+[ -n "$published" ] || exit 0
+
+shared=$(printf '%s\n%s\n' "$rewrites" "$published" | sort | uniq -d)
+[ -n "$shared" ] || {
+  n=$(printf '%s\n' "$rewrites" | wc -l | tr -d ' ')
+  [ "$n" -gt 1 ] && printf 'pre-rebase: rewrites %s unpublished commit(s).\n' "$n" >&2
+  exit 0
+}
+
+printf 'pre-rebase: REFUSED. %s commit(s) in this rebase already exist on a remote:\n' \
+  "$(printf '%s\n' "$shared" | wc -l | tr -d ' ')" >&2
+printf '%s\n' "$shared" | head -8 | while read -r c; do
+  printf '  %s %s\n' "$(git log -1 --format='%h' "$c")" "$(git log -1 --format='%s' "$c")" >&2
+done
+cat >&2 <<'MSG'
+pre-rebase: rewriting published history breaks every clone that has fetched it.
+pre-rebase: do the work on a new branch instead:
+pre-rebase:   git switch -c <new-branch> && git rebase <upstream>
+pre-rebase: if this is a real history correction, run it with --no-verify.
+MSG
+exit 1

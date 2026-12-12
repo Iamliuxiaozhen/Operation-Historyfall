@@ -1,0 +1,21 @@
+#!/bin/sh
+# post-commit - assert the commit is signed when the repository expects it.
+#
+# Signing can be lost in ways pre-commit cannot see: a rebase with
+# commit.gpgsign=false, a cherry-pick that dropped the signature, a tool that
+# rewrote the commit. This reports the actual signature state after the fact,
+# so an unsigned commit is never discovered days later.
+set -u
+
+want=$(git config --bool commit.gpgsign || echo false)
+[ "$want" = "true" ] || exit 0
+
+status=$(git log -1 --format='%G?' 2>/dev/null || echo '?')
+case "$status" in
+  G|U) exit 0 ;;   # good signature, or good signature with unknown trust
+esac
+
+printf 'post-commit: WARNING. %s is not validly signed (git %s says %s).\n' \
+  "$(git log -1 --format='%h')" 'log --format=%G?' "$status" >&2
+printf 'post-commit: re-sign with: git commit --amend --no-edit -S\n' >&2
+exit 0
