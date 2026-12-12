@@ -83,14 +83,25 @@ overwrite published history. The rewrite detached the local branch from its
 upstream. A plain `git push` would have been refused as non-fast-forward; see
 §7.1 of the report.
 
-## Correction
+## Corrections
 
-An earlier draft of the report described the rewrite as having "moved published
-history" and treated the `22 22` divergence as evidence of that. It was wrong:
-the remote was never written to. I caught it from a two-number divergence
-indicator in my editor, which is exactly the signal the report now explains in
-§5 and §7.1. All measurements were unchanged; only the causal claim was
-corrected. The correction is recorded in §12 rather than silently edited away.
+Two, both mine, both recorded in §12 rather than silently edited away.
+
+**The causal claim.** An earlier draft described the rewrite as having "moved
+published history" and treated the `22 22` divergence as evidence of that. It was
+wrong: the remote was never written to. I caught it from a two-number divergence
+indicator in my editor, which is exactly the signal §5 and §7.1 now explain.
+
+**The repository's visibility.** An earlier draft called the affected repository
+"a private working repository that had not been published at the time". That was
+false. It was public, and had been for three days: a pull request had merged into
+it 110 minutes before the incident, a public issue had been filed 80 minutes
+before it, and another pull request had merged 34 minutes before it. §7.2 now
+states what being public did and did not change: nothing about the incident was
+observable from outside, because the rewrite never left the local working copy.
+Being public raised the cost of a mistake that never became public.
+
+All measurements were unchanged by either correction.
 
 ## Scope and redaction
 

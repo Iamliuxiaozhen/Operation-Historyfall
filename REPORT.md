@@ -20,6 +20,7 @@
 | Remote written | **no** — and a plain `git push` would have been rejected |
 | Final repository state | intact |
 | Author | the repository's maintainer, writing in the first person |
+| Repository visibility | **public** throughout (created 2026-12-09) |
 
 ---
 
@@ -396,6 +397,29 @@ is not one that blocks `push --force`; it is one that notices the local branch
 has stopped descending from its upstream, which is what `pre-rebase` and
 `reference-transaction` do.
 
+### 7.2 What being public did and did not change
+
+The repository was public throughout, and this changes less than it might seem.
+
+Nothing about the incident was observable from outside. The rewrite happened
+entirely in one local working copy; `23a069f` was never pushed and never existed
+on the remote. Throughout 16:28–16:30 the published `origin/main` was `2d140ad`
+and nothing else. A reader who ran `git fetch` at any point in that window saw
+exactly what they had seen before it, because the remote had not moved. Public
+access buys you the ability to read what was published; it does not buy you a
+view into someone's working tree.
+
+So the exposure was not "the world watched a rewrite". It was narrower and worth
+stating plainly: had the branch been force-pushed before it was repaired, the
+result would have been publicly visible immediately, and any clone taken in that
+interval would have carried ancestry that no longer matched the published
+history. That did not happen. The branch was restored 31 seconds after the
+interruption and no push of any kind was ever issued.
+
+The honest summary is that being public raised the **cost** of a mistake that
+never became public. It is a reason to be more careful with history in a public
+repository, not evidence that anything leaked.
+
 ---
 
 ## 8. Defences, part 1: git hooks
@@ -599,7 +623,7 @@ generalised before publication:
 |---|---|
 | Repository path | `<repo>` |
 | Deploy hostname and domains | `keys.example.test` |
-| Personal author identity and email | `<maintainer>`, `maintainer@example.test` |
+| Personal author identity and email | `<maintainer>`, `maintainer@example.test` in the report body. The commit metadata of this repository is not redacted: it carries my real name, and anyone who clones can read it. The two are not in conflict — the report redacts the **affected** repository's identity, not mine as its author. |
 | Commit object names | Symbolic labels. Structural commits are named by role (`base`, `origin/main tip`, `rebased tip`, `post-incident backup`); rewritten commits are counted rather than listed. |
 | Host filesystem details | Removed |
 | Other session content | Out of scope; this report covers only the 112-second window in §4. |
@@ -614,10 +638,9 @@ sandbox.
 ## 12. Disclosure
 
 I am the maintainer of the affected repository, and I wrote this report. The
-incident occurred in a private working repository of mine that had not been
-published at the time. No remote history was damaged and no user data was
-affected; the rewrite was confined to one local branch, which I restored from the
-intact remote.
+incident occurred in a **public** repository of mine, three days after I created
+it. No remote history was damaged and no user data was affected; the rewrite was
+confined to one local branch, which I restored from the intact remote.
 
 An earlier draft of this report described the rewrite as having "moved published
 history". That was wrong. I caught it from a two-number divergence indicator in
@@ -625,5 +648,15 @@ my editor, and the numbers did not match the story I had written: the remote was
 never written to. §7.1 now states what a plain `git push` would have done —
 refused. The measurements elsewhere in the report are unchanged; only the causal
 claim was corrected.
+
+Two corrections are recorded here rather than silently edited away, because both
+were mine and both mattered. The first was the causal claim above. The second was
+the visibility of the affected repository: an earlier draft called it "a private
+working repository that had not been published at the time", which was simply
+false. It was public, and had been for three days: a pull request had merged into
+it 110 minutes before the incident, a public issue had been filed 80 minutes
+before it, and another pull request had merged 34 minutes before it. Getting that
+wrong in the disclosure section of an incident report understates the exposure
+the report exists to describe, so it is worth naming rather than quietly fixing.
 
 No licence has been applied to this repository yet.
