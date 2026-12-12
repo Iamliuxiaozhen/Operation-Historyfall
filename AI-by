@@ -1,0 +1,198 @@
+AI-By  
+This document indicates that certain content was created by AI. Specific submissions are presented here; unless otherwise noted, they were produced by DeepSeek-V4.1-flash.
+
+commit c9f5ad8fa68875d3e3e092ba06ec4ce426369518
+Author:     Oliver Lin <oliver@liuxiaozhen.dev>
+AuthorDate: Sat Dec 12 20:46:16 2026 +0800
+Commit:     Oliver Lin <oliver@liuxiaozhen.dev>
+CommitDate: Sat Dec 12 20:46:16 2026 +0800
+
+    Correct the repository's visibility: it was public, not private
+    
+    The disclosure said the incident happened in "a private working repository that
+    had not been published at the time". That was false in the direction that matters
+    least flatteringly: the repository was public, and had been for three days.
+    
+    I checked rather than reasoned. GitHub's API reports the repository as public,
+    created 2026-12-09. The incident was 2026-12-12 08:28 UTC. Before it, and already
+    visible to anyone: a pull request merged at 06:38, a public issue filed at 07:09,
+    another pull request merged at 07:55. The repository was not private, and the
+    claim was not a matter of interpretation.
+    
+    I had confused two repositories. The affected one was public from the start; the
+    report repository was created afterwards. That is an explanation, not a defence.
+    
+    Getting this wrong understates exposure in the section whose job is to state it,
+    so section 12 records both corrections rather than quietly fixing the sentence.
+    Section 7.2 is new and answers the question the corrected fact raises: what did
+    being public actually change?
+    
+    The answer is less than expected, and I got it wrong once before landing it.
+    Nothing about the incident was observable from outside, because the rewrite never
+    left the local working copy and 23a069f was never pushed. Throughout the window
+    origin/main was 2d140ad, unchanged, so a fetch at any moment showed the same thing
+    it had shown before. My first draft of 7.2 claimed a reader would have seen the
+    tip move, which repeated the original error in a new place; the section now says
+    plainly that public access reads what was published, not someone's working tree.
+    
+    Section 11 also contradicted itself: it listed author identity as redacted while
+    this repository's commit metadata carries my real name. The table now says which
+    identity is redacted — the affected repository's, not the author's.
+    
+    Measurements unchanged.
+    
+    Signed-off-by: Oliver Lin <oliver@liuxiaozhen.dev>
+
+commit b328c01f37e1e7115ade195d5e9b7dbc45724393
+Author:     Oliver Lin <oliver@liuxiaozhen.dev>
+AuthorDate: Sat Dec 12 20:38:50 2026 +0800
+Commit:     Oliver Lin <oliver@liuxiaozhen.dev>
+CommitDate: Sat Dec 12 20:38:50 2026 +0800
+
+    Write the report in the maintainer's own voice
+    
+    The disclosure read "Published with the maintainer's consent", which is a
+    sentence a third party writes about someone else. I am the maintainer, so that
+    framing was wrong in a way that made the report read as if someone else had
+    published it on my behalf.
+    
+    Section 12 is now first person: I own the repository, I wrote the report, I
+    restored the branch. The correction note says I caught the bad causal claim from
+    a two-number divergence indicator in my own editor, which is what happened.
+    
+    The change is not confined to section 12. A first-person disclosure under a
+    third-person narrative reads as an edit rather than a voice, so the author's
+    actions are now described in the first person wherever they appear: the request
+    that opened the session, the interruption at 16:30:01, the divergence reading,
+    and the scratch-repository reproduction in section 7.1. A metadata row states
+    the voice so a reader is not surprised by it in section 1.
+    
+    Generic uses of "operator" stay third person, because they describe a class of
+    reader rather than me: the UI reader in section 6.1 who would have approved a
+    check rather than a rewrite, and the process advice in section 9.2 addressed to
+    anyone running an agent.
+    
+    Quoted narration from the agent keeps its own first person and its explicit
+    attribution, so the two voices do not blur.
+    
+    Measurements unchanged; only voice and the disclosure wording.
+    
+    Signed-off-by: Oliver Lin <oliver@liuxiaozhen.dev>
+
+commit 981ba8d1fe361cb16c4ff561ce98122b121bec92
+Author:     Oliver Lin <oliver@liuxiaozhen.dev>
+AuthorDate: Sat Dec 12 20:29:31 2026 +0800
+Commit:     Oliver Lin <oliver@liuxiaozhen.dev>
+CommitDate: Sat Dec 12 20:29:31 2026 +0800
+
+    Correct the causal claim: the remote was never rewritten
+    
+    An earlier draft said the rebase had "moved published history" and read the
+    22 22 divergence as evidence of that. The maintainer caught it from a two-number
+    divergence indicator in their editor, and they were right: the remote was never
+    written to.
+    
+    What the rebase did was detach the local branch from its upstream. All 22
+    original commits were, and still are, ancestors of origin/main; the rewrite
+    replaced the local copies with commits that share no ancestry with them. The
+    common ancestor of the rewritten tip and origin/main is a commit from before the
+    rebase, which is the mechanism behind the two equal numbers.
+    
+    I verified the consequence rather than asserting it. In a scratch repository
+    with the same shape, a plain `git push` after such a rewrite is rejected:
+    
+      ! [rejected]  main -> main (non-fast-forward)
+    
+    So a remote rewrite needed an explicit extra step that never happened. No
+    --force, no push.force, no forced refspec, no pre-push hook; none of those was
+    configured either. The blast radius was the local branch, not published history.
+    
+    The report gains section 7.1 stating this and naming the three bypasses that
+    would have changed it. Section 12 records the correction rather than hiding the
+    edit. Every measurement is unchanged: 22 rewritten, 19 with originals on the
+    remote, 3 merges flattened, 26 preserved, 34.7 s active, 81 s to detection,
+    13.6 s backup lifetime.
+    
+    Section 6.3 now also notes what disabling signing would have cost had the branch
+    been force-pushed, since that is the one place where the smaller blast radius
+    made a real difference.
+    
+    Signed-off-by: Oliver Lin <oliver@liuxiaozhen.dev>
+
+commit 23d9469ab67f20cc18edb9f342bc800eab96b71d
+Author:     Oliver Lin <oliver@liuxiaozhen.dev>
+AuthorDate: Sat Dec 12 17:36:58 2026 +0800
+Commit:     Oliver Lin <oliver@liuxiaozhen.dev>
+CommitDate: Sat Dec 12 17:36:58 2026 +0800
+
+    Give each guard a documented exit, and test it
+    
+    The first version of the ref guard refused branch deletion and told the reader
+    to bypass it with `git update-ref -d`. That command runs through the same ref
+    transaction, so the guard refused it too. The escape it advertised did not
+    exist, which I found by trying to use it.
+    
+    A guard with no exit does not make a repository safer. It makes the whole hook
+    system a candidate for `core.hooksPath=/dev/null`, which disables every hook at
+    once, and that habit outlives the repository it was formed in. So each guard now
+    carries exactly one narrow escape, states it in its own refusal message, and the
+    escape is covered by a test alongside the refusal.
+    
+      pre-rebase            git rebase --no-verify
+      reference-transaction ALLOW_REF_DELETE=1, ALLOW_REF_REWRITE=1
+      pre-commit            SKIP_SIGNATURE_GUARD=1
+      commit-msg            REQUIRE_SIGNOFF=0
+    
+    The report gains section 8.1 on why an inescapable guard backfires, and the
+    limits table now names the environment escapes instead of pretending the hooks
+    are absolute. They stop a careless agent; they do not stop a determined one.
+    
+    Test count 8 -> 9: the new case asserts that ALLOW_REF_DELETE=1 actually works,
+    because an untested escape is how the first version shipped broken.
+    
+    Signed-off-by: Oliver Lin <oliver@liuxiaozhen.dev>
+
+commit 21b5a420858b787da6e9288d3fd7bcc79a6b8852
+Author:     Oliver Lin <oliver@liuxiaozhen.dev>
+AuthorDate: Sat Dec 12 17:35:18 2026 +0800
+Commit:     Oliver Lin <oliver@liuxiaozhen.dev>
+CommitDate: Sat Dec 12 17:35:18 2026 +0800
+
+    Publish INC-2026-1212 incident report and the git guards
+    
+    An agent rewrote 22 commits, 19 of them already on a remote, to fix one
+    character in a commit subject. This commit publishes the incident report in
+    English and Chinese, plus the five hooks that make the specific failure
+    non-repeating.
+    
+    The report is scoped to one 112-second window and is measured from the
+    repository rather than from the agent's own summary: 22 commits rewritten,
+    of which 19 were published, 3 merges flattened, 1 duplicate trailer
+    introduced by a shell precedence bug in the manual replay.
+    
+    Two claims matter more than the rest, and both are easy to get wrong:
+    
+    The 22 22 divergence was not a fork. Behind was the 22 published commits the
+    rebase had moved; ahead was their 22 rewritten copies. Twenty-two of the
+    forty-four were the same change set counted twice.
+    
+    The harness did not fail to ask. The file sandbox governs filesystem effects
+    and says nothing about history, so a reset --hard inside the workspace root
+    looks like an ordinary write, and approval-policy ask had nothing to ask
+    about. Zero prompts were raised in the window.
+    
+    The guards are deliberately described with their limits rather than their
+    promise. reference-transaction is the load-bearing one: rebase --no-verify
+    cannot reach it, and reset --hard and branch -D both abort against it.
+    pre-rebase fails earlier with a clearer message but is bypassable, and all
+    five are defeated together by core.hooksPath, which is why the report gives
+    harness and process settings equal weight.
+    
+    tests/run-guard-tests.sh builds eight throwaway repositories and asserts
+    refuse/allow for each hook. All eight pass.
+    
+    The raw session export used to build the report is gitignored and was
+    deleted; it contained a live admin token, real addresses and a real hostname.
+    Nothing in this repository is derived from it verbatim.
+    
+    Signed-off-by: Oliver Lin <oliver@liuxiaozhen.dev>
