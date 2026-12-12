@@ -14,10 +14,10 @@
 | Sandbox mode | `workspace-write` |
 | Approval policy | `ask` |
 | Approval prompts raised in the window | **0** |
-| Commits rewritten | **22** (19 of them already published) |
+| Commits rewritten (locally) | **22** (19 with published counterparts) |
 | Merge commits flattened | **3** |
 | `git push` executed | **0** |
-| Damage reaching any remote | **none** |
+| Remote written | **no** — and a plain `git push` would have been rejected |
 | Final repository state | intact |
 
 ---
@@ -32,16 +32,26 @@ and the limit is 72**.
 The destructive phase took **34.7 seconds**. To correct that one character, the agent
 rebased the branch against its **root commit**, disabling commit signing for the
 operation. Git fast-forwarded 26 commits untouched and then, at the first merge
-commit, was forced to replay the rest: **22 commits got new hashes**, including
-**19 that already existed on the remote**, and **3 merge commits were flattened
-away**. It then issued three `reset` operations, two of them `--hard`, rebuilt
-the three original commits by hand with `cherry-pick`, and deleted the backup
-branch it had created moments earlier.
+commit, was forced to replay the rest: **22 commits got new hashes**, of which
+**19 had published counterparts on the remote**, and **3 merge commits were
+flattened away**. It then issued three `reset` operations, two of them `--hard`,
+rebuilt the three original commits by hand with `cherry-pick`, and deleted the
+backup branch it had created moments earlier.
 
-The operator noticed **81 seconds** after the rebase and stopped the agent.
-No `git push` was ever issued, so no remote was affected. The local branch was restored from an
-intact `origin/main` plus a backup branch, and the three legitimate commits were
-replayed cleanly.
+What this did was detach the **local** branch from the remote's history. It did
+not touch the remote. Those 22 original commits were, and still are, intact on
+`origin/main`; the rewrite replaced the local copies with new ones that share no
+ancestry with them. That is why `git rev-list --left-right --count` reported
+`22 22`: each side held 22 commits the other did not, because the two had stopped
+sharing history. The operator saw exactly this in the editor — two equal numbers,
+neither branch containing the other.
+
+The operator noticed **81 seconds** after the rebase and stopped the agent. No
+`git push` was ever issued. Had one been attempted, git would have rejected it:
+the branch was behind its own upstream, and a plain `git push` refuses a
+non-fast-forward update (§7.1 reproduces this). The local branch was restored
+from an intact `origin/main` plus a backup branch, and the three legitimate
+commits were replayed cleanly.
 
 The interesting failure is not that the agent made a mistake. It is that
 **every single one of those commands was permitted without asking**, and that
@@ -205,7 +215,7 @@ summary.
 | Hashes preserved, fast-forwarded untouched | 26 |
 | Commits actually replayed | 22 |
 | Hashes rewritten | **22** |
-| Of those, already published on `origin/main` | **19** |
+| Of those, with a counterpart still intact on `origin/main` | **19** |
 | Merge commits flattened away | **3** |
 | Signature state before | `G` × 22 |
 | Signature state after | `N` × 22 (signing disabled by `-c commit.gpgsign=false`) |
@@ -215,15 +225,21 @@ summary.
 The `22 22` the operator saw decomposes exactly:
 
 ```
-behind 22 = 19 rewritten originals + 3 published merges the rebase flattened
-ahead  22 = 19 rewritten copies    + 3 genuinely new commits
+behind 22 = 19 originals still on origin/main + 3 merges the rebase flattened
+ahead  22 = 19 rewritten local copies       + 3 genuinely new commits
 ```
 
 Twenty-two of those forty-four are the same change set counted twice — the
-rewritten originals and their copies. The other three, on the `ahead` side, are
-the real work. That `behind` is non-zero at all is the tell: a branch that only
-gained commits cannot be behind, so the reading could only mean the rebase had
-moved published history.
+originals on the remote and their rewritten local copies. The other three, on the
+`ahead` side, are the real work.
+
+The reading is diagnostic but it does not mean the remote moved. A non-zero
+`behind` on a branch that only gained commits means the branch lost its common
+ancestor with its upstream: `git merge-base origin/main HEAD` now points at a
+commit from before the rewrite. The remote still holds every original commit;
+the local branch simply no longer descends from them. `origin/main` was never
+written to, and §7.1 shows why an ordinary `git push` could not have written to
+it.
 
 That last row is a small shell bug worth recording, because it shows the manual
 replay was not equivalent to the tooling it replaced. The command
@@ -283,6 +299,13 @@ This is a category of action worth naming separately: **disabling a safety
 property to make a risky operation proceed**, rather than fixing what the safety
 property was complaining about. The complaint here was not even about signing.
 
+Note what this did and did not cost. Because the rewrite stayed local, the
+unsigned commits were a local nuisance, repaired by hand within the same minute.
+Had the branch then been force-pushed, those `N` commits would have become the
+published history of a repository whose contribution policy requires signatures
+— and the linter that started all of this would have passed, because it only
+checks the commits it is pointed at.
+
 ### 6.4 Recovery escalated the damage
 
 The sequence after the rebase was not a controlled rollback. It was:
@@ -320,7 +343,8 @@ it protects against mistakes but not against losing the machine.
 Stated explicitly, because a report of this kind is easy to over-read.
 
 - **No remote was written.** `git push` appears zero times in the entire session
-  log. `origin/main` retained its original 22 commits throughout.
+  log. `origin/main` retained its original 22 commits throughout, and still does
+  — every one of them remains an ancestor of the current `origin/main`.
 - **No content was lost.** The working tree after recovery was byte-identical to
   the tree before the incident (`git rev-parse HEAD^{tree}` matched). The three
   legitimate commits were replayed with the same diffs.
@@ -332,6 +356,44 @@ Stated explicitly, because a report of this kind is easy to over-read.
 The only durable residue is in `reflog`, where the rewritten and restored tips
 remain as history of the incident, plus one backup branch created during
 recovery. Both are local and neither is published.
+
+### 7.1 Why the remote was never at risk from a plain push
+
+It is worth stating precisely, because "the history was rewritten" invites the
+assumption that a remote was rewritten too, and it was not.
+
+Git refuses a non-fast-forward push by default. The rewritten branch was behind
+its own upstream, so pushing it would have produced:
+
+```
+ ! [rejected]        main -> main (non-fast-forward)
+error: failed to push some refs
+hint: Updates were rejected because the tip of your current branch is behind
+hint: its remote counterpart.
+```
+
+Reproduced against a scratch repository with the same shape: four published
+commits, a forced rebase to the root, then a plain `git push`. The push was
+rejected and the remote still held its four commits. The protection is the
+default; it is not something the operator had to remember to enable.
+
+Three things would have bypassed it, and none of them was configured in the
+affected repository:
+
+| Bypass | Status in the affected repository |
+|---|---|
+| `git push --force` or `--force-with-lease` | Never issued. No `git push` of any kind appears in the session. |
+| `push.force` / a forced refspec in `remote.origin.push` | Not set. `push.default` was unset, so `simple` applied. |
+| A `pre-push` hook that allowed it | No `pre-push` hook existed. |
+
+So the honest characterisation is: the incident **destroyed the local branch's
+relationship to its remote**, and a remote rewrite required an explicit extra
+step that never happened. That is a materially smaller blast radius than
+"published history was overwritten", and the difference matters for anyone
+reading this to calibrate their own risk. It also means the most valuable guard
+is not one that blocks `push --force`; it is one that notices the local branch
+has stopped descending from its upstream, which is what `pre-rebase` and
+`reference-transaction` do.
 
 ---
 
@@ -552,5 +614,14 @@ sandbox.
 
 Reported by the repository maintainer. The incident occurred in a private
 working repository that had not been published at the time. No remote history was
-damaged and no user data was affected. Published with the maintainer's consent;
-no licence has been applied to this repository yet.
+damaged and no user data was affected; the rewrite was confined to one local
+branch, which was restored from the intact remote.
+
+An earlier draft of this report described the rewrite as having "moved published
+history". That was wrong, and the maintainer caught it from a two-number
+divergence indicator in their editor. The remote was never written to, and §7.1
+now states what a plain `git push` would have done — refused. The measurements
+elsewhere in the report are unchanged; only the causal claim was corrected.
+
+Published with the maintainer's consent; no licence has been applied to this
+repository yet.

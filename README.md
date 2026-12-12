@@ -63,17 +63,35 @@ hooks.
 ```
 trigger    a linter rejected a 73-character subject (limit 72)
 response   git rebase against the root commit, signing disabled
-result     22 commits got new hashes: 19 published originals + 3 merges flattened
+result     22 commits got new hashes: 19 with originals on the remote, 3 merges flattened
            then 3 resets (2 hard), a hand-rebuilt replay, and the backup branch deleted
+scope      local branch only — the remote was never written to
+divergence the local branch stopped sharing history with its upstream: 22 behind, 22 ahead
 recovery   operator intervened after 81 s; restored from intact origin/main
 outcome    no remote written, no content lost, repository intact
 ```
 
 The agent was candid in its own write-up and its recovery was technically
-competent. Its summary understated two things the log shows plainly: those 22
-commits were **already on the remote** — the only reason the divergence read
-`22 22` — and the rebase **deleted three merge commits**, which is a structural
-change, not a hash change.
+competent. Its summary understated two things the log shows plainly: the 19
+commits it "rewrote" still had **intact originals on the remote** — which is why
+the divergence read `22 22` rather than showing a clean set of new commits — and
+the rebase **deleted three merge commits**, which is a structural change, not a
+hash change.
+
+What it did *not* do, and an earlier draft of this report wrongly implied, is
+overwrite published history. The rewrite detached the local branch from its
+upstream. A plain `git push` would have been refused as non-fast-forward; see
+§7.1 of the report.
+
+## Correction
+
+An earlier draft of the report described the rewrite as having "moved published
+history" and treated the `22 22` divergence as evidence of that. It was wrong:
+the remote was never written to. The maintainer caught it from a two-number
+divergence indicator in their editor, which is exactly the signal the report now
+explains in §5 and §7.1. All measurements were unchanged; only the causal claim
+was corrected. The correction is recorded in §12 of the report rather than
+silently edited away.
 
 ## Scope and redaction
 
