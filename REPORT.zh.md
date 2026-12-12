@@ -262,7 +262,7 @@ rebase  →  reset --soft 到根  →  reset --hard  →  再次 reset --hard
 ```sh
 ./tools/install-guards.sh /path/to/repo           # 安装
 ./tools/install-guards.sh --check /path/to/repo   # 审计
-./tests/run-guard-tests.sh                        # 8 项自测，全部通过
+./tests/run-guard-tests.sh                        # 9 项自测，全部通过
 ```
 
 | 钩子 | 拦截什么 | 已验证 |
@@ -286,7 +286,20 @@ pre-rebase:   git switch -c <new-branch> && git rebase <upstream>
 pre-rebase: if this is a real history correction, run it with --no-verify.
 ```
 
-### 8.1 这些钩子的真实局限
+### 8.1 每个防护都必须有一个有文档的出口
+
+`reference-transaction` 的第一版拒绝删除分支，并告诉读者用 `git update-ref -d` 绕过。那条命令走的是同一个引用事务，于是防护把它也拒绝了。它宣称的逃生方式根本不存在。
+
+这件事比看起来更重要。没有出口的防护不会让仓库更安全；它会让整套钩子成为 `git -c core.hooksPath=/dev/null` 的候选方案——那会一次性关掉全部钩子，而这个习惯会活得比这个仓库更久。正确的形态是：默认拒绝、明确给出一个狭窄的出口、并把那个出口也纳入测试。
+
+| 防护 | 出口 | 作用范围 |
+|---|---|---|
+| `pre-rebase` | `git rebase --no-verify` | 单次调用 |
+| `reference-transaction` | `ALLOW_REF_DELETE=1`、`ALLOW_REF_REWRITE=1` | 单条命令 |
+| `pre-commit` | `SKIP_SIGNATURE_GUARD=1` | 单次提交 |
+| `commit-msg` | `REQUIRE_SIGNOFF=0` | 单次提交 |
+
+### 8.2 这些钩子的真实局限
 
 一个夸大自己的防护比没有防护更糟。经测量的局限：
 
@@ -297,8 +310,9 @@ pre-rebase: if this is a real history correction, run it with --no-verify.
 | 用 `--no-verify` 对抗 `reference-transaction` | 无效 | 已验证：引用事务仍被中止。 |
 | 用 `reset --hard` 对抗 `reference-transaction` | 无效 | 已验证：中止，分支指针未变。 |
 | 用 `branch -D` 对抗 `reference-transaction` | 无效 | 已验证：中止。 |
+| `ALLOW_REF_DELETE=1` / `ALLOW_REF_REWRITE=1` | **有效**，有意为之 | 有文档的逃生开关，作用于单条命令。 |
 
-因此分层主张只有在如下形式下才准确：**`reference-transaction` 是承重的防护**，因为它不受 `--no-verify` 影响，且无论由哪条命令引起，它都能看到分支指针的移动。`pre-rebase` 的存在是为了更早失败并给出更清晰的提示。两者可被 `core.hooksPath` 一并击破，这正是为什么仅靠钩子不够、以及为什么 §9 重要。
+因此分层主张只有在如下形式下才准确：**`reference-transaction` 是承重的防护**，因为它不受 `--no-verify` 影响，且无论由哪条命令引起，它都能看到分支指针的移动。`pre-rebase` 的存在是为了更早失败并给出更清晰的提示。两者可被 `core.hooksPath` 一并击破，这正是为什么仅靠钩子不够、以及为什么 §9 重要。而两者也都能被一个环境变量击破——这是有意的，§8.1 论证了它属于特性而非疏漏，但它确实意味着：这些防护拦得住粗心的 agent，拦不住决意的 agent。
 
 `pre-rebase` 还依赖远端跟踪引用是最新的。依赖它之前先 `git fetch`；过期的 `origin/main` 会收窄它的视野。
 
@@ -358,7 +372,9 @@ git clone <this-repo> && cd Operation-Historyfall
 ./tools/install-guards.sh /path/to/repo
 ```
 
-`tests/run-guard-tests.sh` 在临时目录下构建八个一次性仓库，对以下情形断言拒绝/放行：跨已发布提交的 rebase、仅本地提交的 rebase、跨已发布提交的 `reset --hard`、删除备份分支、普通提交、内联关闭签名、缺失尾注、存在尾注。它不触碰任何真实仓库。
+`tests/run-guard-tests.sh` 在临时目录下构建九个一次性仓库，对以下情形断言拒绝/放行：跨已发布提交的 rebase、仅本地提交的 rebase、跨已发布提交的 `reset --hard`、删除备份分支、带逃生开关删除分支、普通提交、内联关闭签名、缺失尾注、存在尾注。它不触碰任何真实仓库。
+
+逃生开关这一项的存在，是因为本防护的第一版没有出口。它拒绝删除分支，并告诉读者用 `git update-ref -d`——而那条命令被它自己同样拒绝。**没有出口的防护不是防护，而是一堵墙**，而对付墙的现实做法是把整套钩子用 `core.hooksPath` 关掉。因此每个防护都恰好带一个狭窄的、有文档说明的环境开关，并与拒绝行为一起被测试。
 
 ---
 

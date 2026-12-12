@@ -8,7 +8,14 @@
 #
 #   $1  state - "prepared", "committed", or "aborted"
 #
-# Non-zero from the prepared state aborts the whole ref transaction.
+# Non-zero from the prepared state aborts the whole ref transaction, so the
+# guard has to be escapable on purpose or it becomes a trap of its own. Two
+# documented escapes exist, both narrow:
+#
+#   ALLOW_REF_DELETE=1  allow branch deletion this once
+#   ALLOW_REF_REWRITE=1 allow a non-fast-forward move this once
+#
+# Scope them to one command: ALLOW_REF_DELETE=1 git branch -D gone
 set -u
 
 [ "${1:-}" = "prepared" ] || exit 0
@@ -20,9 +27,12 @@ while read -r old new ref; do
   case "$ref" in refs/heads/*) ;; *) continue ;; esac
 
   # Refusing a deletion keeps a backup branch alive long enough to be useful.
+  # Nothing here can tell a backup from a finished feature branch, so the
+  # refusal is unconditional and the escape is explicit.
   if [ "$new" = "$ZERO" ]; then
+    [ "${ALLOW_REF_DELETE:-0}" = "1" ] && continue
     printf 'ref-guard: REFUSED delete of %s (was %s)\n' "$ref" "$(git rev-parse --short "$old" 2>/dev/null)" >&2
-    printf 'ref-guard: if you meant it, delete with: git update-ref -d %s\n' "$ref" >&2
+    printf 'ref-guard: if you meant it, run: ALLOW_REF_DELETE=1 git branch -D %s\n' "${ref#refs/heads/}" >&2
     rc=1
     continue
   fi
@@ -44,10 +54,11 @@ while read -r old new ref; do
   printf 'ref-guard: REFUSED non-fast-forward move of %s\n' "$ref" >&2
   printf 'ref-guard: it would drop %s commit(s) that already exist on a remote:\n' \
     "$(printf '%s\n' "$shared" | wc -l | tr -d ' ')" >&2
+  [ "${ALLOW_REF_REWRITE:-0}" = "1" ] && continue
   printf '%s\n' "$shared" | head -8 | while read -r c; do
     printf '  %s %s\n' "$(git log -1 --format='%h' "$c")" "$(git log -1 --format='%s' "$c")" >&2
   done
-  printf 'ref-guard: move the published tip first, or use git update-ref yourself.\n' >&2
+  printf 'ref-guard: if this is a real correction, run it with ALLOW_REF_REWRITE=1.\n' >&2
   rc=1
 done
 

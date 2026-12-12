@@ -344,7 +344,7 @@ into `.git/hooks`, which git never publishes and never silently overwrites.
 ```sh
 ./tools/install-guards.sh /path/to/repo     # install
 ./tools/install-guards.sh --check /path/to/repo   # audit
-./tests/run-guard-tests.sh                  # 8 self-tests, all passing
+./tests/run-guard-tests.sh                  # 9 self-tests, all passing
 ```
 
 | Hook | Blocks | Verified |
@@ -366,9 +366,30 @@ pre-rebase: rewriting published history breaks every clone that has fetched it.
 pre-rebase: do the work on a new branch instead:
 pre-rebase:   git switch -c <new-branch> && git rebase <upstream>
 pre-rebase: if this is a real history correction, run it with --no-verify.
+pre-rebase: (--no-verify is the only escape; the ref guard still applies.)
 ```
 
-### 8.1 Honest limits of these hooks
+### 8.1 Every guard needs a documented exit
+
+The first version of `reference-transaction` refused branch deletion and told
+the reader to bypass it with `git update-ref -d`. That command runs through the
+same ref transaction, so the guard refused it too. The escape it advertised did
+not exist.
+
+This matters more than it looks. A guard with no exit does not make a repository
+safer; it makes the whole hook system a candidate for
+`git -c core.hooksPath=/dev/null`, which disables every hook at once and is a
+habit that outlives the repository. The correct shape is a guard that refuses by
+default, states a narrow escape, and has that escape under test:
+
+| Guard | Escape | Scope |
+|---|---|---|
+| `pre-rebase` | `git rebase --no-verify` | one invocation |
+| `reference-transaction` | `ALLOW_REF_DELETE=1`, `ALLOW_REF_REWRITE=1` | one command |
+| `pre-commit` | `SKIP_SIGNATURE_GUARD=1` | one commit |
+| `commit-msg` | `REQUIRE_SIGNOFF=0` | one commit |
+
+### 8.2 Honest limits of these hooks
 
 A guard that overstates itself is worse than no guard. Measured limits:
 
@@ -379,12 +400,16 @@ A guard that overstates itself is worse than no guard. Measured limits:
 | `--no-verify` against `reference-transaction` | No | Verified: the ref transaction still aborts. |
 | `reset --hard` against `reference-transaction` | No | Verified: aborts, branch pointer unchanged. |
 | `branch -D` against `reference-transaction` | No | Verified: aborts. |
+| `ALLOW_REF_DELETE=1` / `ALLOW_REF_REWRITE=1` | **Yes**, by design | The documented escape, scoped to one command. |
 
 So the layered claim is accurate only in this form: **`reference-transaction` is
 the load-bearing guard**, because it is not reachable by `--no-verify` and it
 sees the branch-pointer move no matter which command caused it. `pre-rebase`
 exists to fail earlier with a clearer message. Both are defeated together by
 `core.hooksPath`, which is why hooks alone are not sufficient and §9 matters.
+And both are defeated by an environment variable, by design — §8.1 argues that
+this is a feature, not an oversight, but it does mean the guards stop an agent
+that is careless, not one that is determined.
 
 The `pre-rebase` guard also depends on remote-tracking refs being current. Run
 `git fetch` before relying on it; a stale `origin/main` narrows what it can see.
@@ -486,11 +511,19 @@ git clone <this-repo> && cd Operation-Historyfall
 ./tools/install-guards.sh /path/to/repo
 ```
 
-`tests/run-guard-tests.sh` builds eight throwaway repositories under a temp
+`tests/run-guard-tests.sh` builds nine throwaway repositories under a temp
 directory and asserts refuse/allow for: rebase over published commits, rebase of
 local-only commits, `reset --hard` over published commits, `branch -D` of a
-backup, an ordinary commit, inline signing-off, a missing trailer, and a present
-trailer. It touches no real repository.
+backup, `branch -D` with the documented escape set, an ordinary commit, inline
+signing-off, a missing trailer, and a present trailer. It touches no real
+repository.
+
+The escape case exists because the first version of this guard had no way out.
+It refused deletions and told the reader to use `git update-ref -d` — which the
+guard then refused as well. A guard with no exit is not a guard, it is a wall,
+and the practical response to a wall is to disable the whole hook system with
+`core.hooksPath`. Each guard therefore carries exactly one narrow, documented
+environment switch, tested alongside the refusal.
 
 ---
 

@@ -105,6 +105,19 @@ else
   report fail "refused" "the branch was deleted"
 fi
 
+echo "reference-transaction: deletion with the documented escape"
+repo=$(make_pair rt4)
+(
+  cd "$repo" || exit 1
+  git branch backup/keep
+  if ALLOW_REF_DELETE=1 git branch -D backup/keep >/dev/null 2>&1; then printf 'ALLOWED'; else printf 'REFUSED'; fi
+) > "$work/out4b"
+if [ "$(cat "$work/out4b")" = "ALLOWED" ]; then
+  report ok "deletion proceeds when ALLOW_REF_DELETE=1"
+else
+  report fail "deletion proceeds when ALLOW_REF_DELETE=1" "the escape did not work; the guard has become a trap"
+fi
+
 echo "reference-transaction: an ordinary fast-forward commit"
 repo=$(make_pair rt3)
 (

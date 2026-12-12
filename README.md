@@ -33,7 +33,7 @@ Five git hooks, plain POSIX `sh`, no dependencies beyond git:
 | Hook | Blocks |
 |---|---|
 | `pre-rebase` | A rebase that would rewrite commits already on a remote. |
-| `reference-transaction` | Deleting any branch; any non-fast-forward move that would drop published commits. |
+| `reference-transaction` | Deleting any branch; any non-fast-forward move that would drop published commits. Escape: `ALLOW_REF_DELETE=1` / `ALLOW_REF_REWRITE=1`. |
 | `pre-commit` | `git -c commit.gpgsign=false commit`. |
 | `commit-msg` | A message without a `Signed-off-by:` trailer. |
 | `post-commit` | Warns when a commit is not validly signed although signing is on — the only detection for `git commit --no-gpg-sign`, which `pre-commit` cannot see. Warns only; it does not block. |
@@ -41,11 +41,16 @@ Five git hooks, plain POSIX `sh`, no dependencies beyond git:
 ```sh
 ./tools/install-guards.sh /path/to/repo            # install
 ./tools/install-guards.sh --check /path/to/repo    # audit what is in place
-./tests/run-guard-tests.sh                         # 8 self-tests
+./tests/run-guard-tests.sh                         # 9 self-tests
 ```
 
-The tests build eight throwaway repositories under a temp directory and assert
+The tests build nine throwaway repositories under a temp directory and assert
 refuse/allow for each hook. They never touch a real repository.
+
+Each guard has exactly one narrow, documented escape (`ALLOW_REF_DELETE=1`,
+`ALLOW_REF_REWRITE=1`, `SKIP_SIGNATURE_GUARD=1`, `REQUIRE_SIGNOFF=0`), and the
+escape itself is tested. A guard with no exit gets replaced by
+`core.hooksPath=/dev/null`, which is worse than no guard.
 
 **Read §8.1 of the report before relying on these.** `reference-transaction` is
 the load-bearing guard — `--no-verify` cannot reach it. `pre-rebase` fails

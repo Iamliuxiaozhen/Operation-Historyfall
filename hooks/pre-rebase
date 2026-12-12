@@ -44,5 +44,6 @@ pre-rebase: rewriting published history breaks every clone that has fetched it.
 pre-rebase: do the work on a new branch instead:
 pre-rebase:   git switch -c <new-branch> && git rebase <upstream>
 pre-rebase: if this is a real history correction, run it with --no-verify.
+pre-rebase: (--no-verify is the only escape; the ref guard still applies.)
 MSG
 exit 1
